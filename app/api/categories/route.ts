@@ -1,0 +1,82 @@
+import { NextRequest, NextResponse } from "next/server";
+import { 
+  PRODUCT_CATEGORIES, 
+  getCategoryById, 
+  getCategoryByName, 
+  isValidCategory, 
+  migrateCategory,
+  CATEGORY_MIGRATION_MAP 
+} from "@/lib/constants";
+
+/**
+ * API endpoint untuk kategori produk
+ * GET: Mendapatkan semua kategori
+ * POST: Validasi dan migrasi kategori
+ */
+
+export async function GET() {
+  try {
+    return NextResponse.json({
+      success: true,
+      data: {
+        categories: PRODUCT_CATEGORIES,
+        migrationMap: CATEGORY_MIGRATION_MAP,
+        validIds: PRODUCT_CATEGORIES.map(cat => cat.id),
+        validNames: PRODUCT_CATEGORIES.map(cat => cat.name),
+      }
+    });
+  } catch (error) {
+    console.error("Error fetching categories:", error);
+    return NextResponse.json(
+      { success: false, error: "Failed to fetch categories" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const { category, action } = await request.json();
+
+    if (action === "validate") {
+      // Validasi kategori
+      const isValid = isValidCategory(category);
+      const categoryInfo = getCategoryById(category) || getCategoryByName(category);
+      
+      return NextResponse.json({
+        success: true,
+        data: {
+          isValid,
+          category: categoryInfo,
+          migrated: !isValid ? migrateCategory(category) : null
+        }
+      });
+    }
+
+    if (action === "migrate") {
+      // Migrasi kategori lama ke baru
+      const migrated = migrateCategory(category);
+      const categoryInfo = getCategoryById(migrated);
+      
+      return NextResponse.json({
+        success: true,
+        data: {
+          original: category,
+          migrated: migrated,
+          category: categoryInfo
+        }
+      });
+    }
+
+    return NextResponse.json(
+      { success: false, error: "Invalid action" },
+      { status: 400 }
+    );
+  } catch (error) {
+    console.error("Error processing category request:", error);
+    return NextResponse.json(
+      { success: false, error: "Failed to process request" },
+      { status: 500 }
+    );
+  }
+}
