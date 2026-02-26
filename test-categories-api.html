@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Categories API</title>
+</head>
+<body>
+    <h1>Test Categories API</h1>
+    
+    <h2>Test GET /api/categories</h2>
+    <button onclick="testGetCategories()">Test GET</button>
+    <div id="getResult"></div>
+    
+    <h2>Test POST /api/categories</h2>
+    
+    <h3>Validate Category</h3>
+    <input type="text" id="validateCategory" placeholder="Category name or ID" value="hasil_ternak">
+    <button onclick="testValidateCategory()">Validate</button>
+    <div id="validateResult"></div>
+    
+    <h3>Migrate Category</h3>
+    <input type="text" id="migrateCategory" placeholder="Old category name" value="Hasil Kebun">
+    <button onclick="testMigrateCategory()">Migrate</button>
+    <div id="migrateResult"></div>
+    
+    <h3>Test Empty Body</h3>
+    <button onclick="testEmptyBody()">Test Empty Body</button>
+    <div id="emptyResult"></div>
+    
+    <h3>Test Invalid JSON</h3>
+    <button onclick="testInvalidJSON()">Test Invalid JSON</button>
+    <div id="invalidResult"></div>
+
+    <script>
+        async function testGetCategories() {
+            try {
+                const response = await fetch('/api/categories');
+                const data = await response.json();
+                document.getElementById('getResult').innerHTML = `
+                    <h4>Response (${response.status}):</h4>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            } catch (error) {
+                document.getElementById('getResult').innerHTML = `
+                    <h4>Error:</h4>
+                    <pre>${error.message}</pre>
+                `;
+            }
+        }
+        
+        async function testValidateCategory() {
+            const category = document.getElementById('validateCategory').value;
+            try {
+                const response = await fetch('/api/categories', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        category: category,
+                        action: 'validate'
+                    })
+                });
+                const data = await response.json();
+                document.getElementById('validateResult').innerHTML = `
+                    <h4>Response (${response.status}):</h4>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            } catch (error) {
+                document.getElementById('validateResult').innerHTML = `
+                    <h4>Error:</h4>
+                    <pre>${error.message}</pre>
+                `;
+            }
+        }
+        
+        async function testMigrateCategory() {
+            const category = document.getElementById('migrateCategory').value;
+            try {
+                const response = await fetch('/api/categories', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        category: category,
+                        action: 'migrate'
+                    })
+                });
+                const data = await response.json();
+                document.getElementById('migrateResult').innerHTML = `
+                    <h4>Response (${response.status}):</h4>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            } catch (error) {
+                document.getElementById('migrateResult').innerHTML = `
+                    <h4>Error:</h4>
+                    <pre>${error.message}</pre>
+                `;
+            }
+        }
+        
+        async function testEmptyBody() {
+            try {
+                const response = await fetch('/api/categories', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: ''
+                });
+                const data = await response.json();
+                document.getElementById('emptyResult').innerHTML = `
+                    <h4>Response (${response.status}):</h4>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            } catch (error) {
+                document.getElementById('emptyResult').innerHTML = `
+                    <h4>Error:</h4>
+                    <pre>${error.message}</pre>
+                `;
+            }
+        }
+        
+        async function testInvalidJSON() {
+            try {
+                const response = await fetch('/api/categories', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: 'invalid json {'
+                });
+                const data = await response.json();
+                document.getElementById('invalidResult').innerHTML = `
+                    <h4>Response (${response.status}):</h4>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            } catch (error) {
+                document.getElementById('invalidResult').innerHTML = `
+                    <h4>Error:</h4>
+                    <pre>${error.message}</pre>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>

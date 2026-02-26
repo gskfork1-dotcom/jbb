@@ -31,18 +31,38 @@ import { CategoryCard } from "@/components/ui/category-select";
 export default function HomePage({
   searchParams,
 }: {
-  searchParams: { category?: string };
+  searchParams: Promise<{ category?: string }>;
 }) {
+  const [resolvedSearchParams, setResolvedSearchParams] = useState<{ category?: string }>({});
   const { data: session } = useSession();
   const router = useRouter();
   const [allProducts, setAllProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const category = searchParams?.category;
+  const category = resolvedSearchParams?.category;
+  
+  useEffect(() => {
+    const resolveParams = async () => {
+      try {
+        console.log("DEBUG: Resolving searchParams...");
+        console.log("DEBUG: searchParams type:", typeof searchParams);
+        console.log("DEBUG: searchParams value:", searchParams);
+        const params = await searchParams;
+        console.log("DEBUG: Resolved searchParams:", params);
+        setResolvedSearchParams(params);
+      } catch (error) {
+        console.error("DEBUG: Error resolving searchParams:", error);
+        setResolvedSearchParams({});
+      }
+    };
+    resolveParams();
+  }, [searchParams]);
 
   console.log("DEBUG: Starting products query with category:", category);
   
   useEffect(() => {
+    console.log("DEBUG: fetchProducts useEffect triggered, category:", category);
     const fetchProducts = async () => {
+      console.log("DEBUG: Starting fetchProducts with category:", category);
       setLoading(true);
       try {
         // Handle category filtering - support both ID and name
@@ -73,7 +93,7 @@ export default function HomePage({
     };
 
     fetchProducts();
-  }, [category]);
+  }, [category, resolvedSearchParams]);
 
   // Gunakan kategori dari constants
   const categories = PRODUCT_CATEGORIES;
