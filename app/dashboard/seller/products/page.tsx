@@ -98,20 +98,12 @@ export default function SellerProductsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    
+
     // VALIDATION: Check current state before delete
-    
+
     // VALIDATION: Check if product exists and get its details
     const productToDelete = products.find((p: Product) => p.id === id);
-    if (productToDelete) {
-        id: productToDelete.id,
-        name: productToDelete.name,
-        sellerId: productToDelete.sellerId,
-        currentUserId: session?.user?.id,
-        isOwner: productToDelete.sellerId === session?.user?.id
-      });
-    }
-    
+
     try {
       
       // Get the session token from localStorage if available
