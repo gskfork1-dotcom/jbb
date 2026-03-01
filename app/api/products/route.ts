@@ -4,7 +4,9 @@ import { products } from "@/server/db/schema";
 import { nanoid } from "nanoid";
 import { desc, eq } from "drizzle-orm";
 import { isValidCategory, migrateCategory } from "@/lib/constants";
-import { withAuth } from "@/lib/with-auth";
+import { requireSeller, createErrorResponse, createSuccessResponse } from "@/lib/auth-utils";
+import { getSession } from "@/lib/auth-utils";
+import { CreateProductSchema, validateRequest } from "@/lib/validation-schemas";
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,7 +16,7 @@ export async function GET(request: NextRequest) {
 
     if (sellerId) {
       const allProducts = await db.select().from(products).where(eq(products.sellerId, sellerId)).orderBy(desc(products.createdAt));
-      return NextResponse.json(allProducts);
+      return createSuccessResponse(allProducts);
     }
 
     let allProducts;
@@ -24,23 +26,30 @@ export async function GET(request: NextRequest) {
       allProducts = await db.select().from(products).orderBy(desc(products.createdAt));
     }
 
-    return NextResponse.json(allProducts);
+    return createSuccessResponse(allProducts);
   } catch (error) {
     console.error("Failed to fetch products:", error);
-    return NextResponse.json({ error: "Failed to fetch products" }, { status: 500 });
+    return createErrorResponse("Failed to fetch products", 500);
   }
 }
 
 export async function POST(request: NextRequest) {
-  return withAuth(request, async (request, session) => {
+  return requireSeller(request, async (request, session) => {
     try {
       const body = await request.json();
-      const { name, description, price, stock, imageUrl, category } = body;
 
-      if (!category) {
-        return NextResponse.json({ error: "Category is required" }, { status: 400 });
+      // Validate request body
+      const validation = await validateRequest(CreateProductSchema, body);
+      if (!validation.success) {
+        return createErrorResponse(
+          `Validation failed: ${Object.entries(validation.errors).map(([key, errors]) => `${key}: ${errors.join(", ")}`).join("; ")}`,
+          400
+        );
       }
 
+      const { name, description, price, stock, imageUrl, category } = validation.data;
+
+      // Validate category
       let validCategory = category;
       if (!isValidCategory(category)) {
         validCategory = migrateCategory(category);
@@ -57,10 +66,10 @@ export async function POST(request: NextRequest) {
         sellerId: session.user.id,
       }).returning();
 
-      return NextResponse.json(newProduct);
+      return createSuccessResponse(newProduct, 201);
     } catch (error) {
       console.error("Failed to create product:", error);
-      return NextResponse.json({ error: "Failed to create product" }, { status: 500 });
+      return createErrorResponse("Failed to create product", 500);
     }
   });
 }
