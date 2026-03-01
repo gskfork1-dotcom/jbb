@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import {
   PRODUCT_CATEGORIES,
   getCategoryById,
@@ -7,6 +7,9 @@ import {
   migrateCategory,
   CATEGORY_MIGRATION_MAP
 } from "@/lib/constants";
+import { createErrorResponse, createSuccessResponse } from "@/lib/auth-utils";
+import { validateRequest } from "@/lib/validation-schemas";
+import { z } from "zod";
 
 /**
  * API endpoint untuk kategori produk
@@ -14,75 +17,53 @@ import {
  * POST: Validasi dan migrasi kategori
  */
 
+const CategoryValidationSchema = z.object({
+  category: z.string().min(1, "Category harus diisi"),
+  action: z.enum(["validate", "migrate"]),
+});
+
 export async function GET() {
   try {
-    return NextResponse.json({
-      success: true,
-      data: {
-        categories: PRODUCT_CATEGORIES,
-        migrationMap: CATEGORY_MIGRATION_MAP,
-        validIds: PRODUCT_CATEGORIES.map(cat => cat.id),
-        validNames: PRODUCT_CATEGORIES.map(cat => cat.name),
-      }
+    return createSuccessResponse({
+      categories: PRODUCT_CATEGORIES,
+      migrationMap: CATEGORY_MIGRATION_MAP,
+      validIds: PRODUCT_CATEGORIES.map(cat => cat.id),
+      validNames: PRODUCT_CATEGORIES.map(cat => cat.name),
     });
   } catch (error) {
     console.error("Error fetching categories:", error);
-    return NextResponse.json(
-      { success: false, error: "Failed to fetch categories" },
-      { status: 500 }
-    );
+    return createErrorResponse("Failed to fetch categories", 500);
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    let body;
-    try {
-      const contentType = request.headers.get("content-type");
-      if (!contentType || !contentType.includes("application/json")) {
-        return NextResponse.json(
-          { success: false, error: "Content-Type must be application/json" },
-          { status: 400 }
-        );
-      }
+    const contentType = request.headers.get("content-type");
+    if (!contentType || !contentType.includes("application/json")) {
+      return createErrorResponse("Content-Type must be application/json", 400);
+    }
 
-      const text = await request.text();
-      if (!text.trim()) {
-        return NextResponse.json(
-          { success: false, error: "Request body is empty" },
-          { status: 400 }
-        );
-      }
+    const body = await request.json();
 
-      body = JSON.parse(text);
-    } catch (parseError) {
-      console.error("JSON parse error:", parseError);
-      return NextResponse.json(
-        { success: false, error: "Invalid JSON format in request body" },
-        { status: 400 }
+    // Validate request body
+    const validation = await validateRequest(CategoryValidationSchema, body);
+    if (!validation.success) {
+      return createErrorResponse(
+        `Validation failed: ${Object.entries(validation.errors).map(([key, errors]) => `${key}: ${errors.join(", ")}`).join("; ")}`,
+        400
       );
     }
 
-    const { category, action } = body;
-
-    if (!action) {
-      return NextResponse.json(
-        { success: false, error: "Action parameter is required" },
-        { status: 400 }
-      );
-    }
+    const { category, action } = validation.data;
 
     if (action === "validate") {
       const isValid = isValidCategory(category);
       const categoryInfo = getCategoryById(category) || getCategoryByName(category);
 
-      return NextResponse.json({
-        success: true,
-        data: {
-          isValid,
-          category: categoryInfo,
-          migrated: !isValid ? migrateCategory(category) : null
-        }
+      return createSuccessResponse({
+        isValid,
+        category: categoryInfo,
+        migrated: !isValid ? migrateCategory(category) : null
       });
     }
 
@@ -90,25 +71,19 @@ export async function POST(request: NextRequest) {
       const migrated = migrateCategory(category);
       const categoryInfo = getCategoryById(migrated);
 
-      return NextResponse.json({
-        success: true,
-        data: {
-          original: category,
-          migrated: migrated,
-          category: categoryInfo
-        }
+      return createSuccessResponse({
+        original: category,
+        migrated: migrated,
+        category: categoryInfo
       });
     }
 
-    return NextResponse.json(
-      { success: false, error: "Invalid action" },
-      { status: 400 }
-    );
+    return createErrorResponse("Invalid action", 400);
   } catch (error) {
     console.error("Unexpected error:", error);
-    return NextResponse.json(
-      { success: false, error: "Failed to process request", details: error instanceof Error ? error.message : 'Unknown error' },
-      { status: 500 }
+    return createErrorResponse(
+      "Failed to process request",
+      500
     );
   }
 }
