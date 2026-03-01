@@ -328,15 +328,6 @@ export default function SellerProductsPage() {
             ))
           ) : products.length > 0 ? (
             products.map((p: Product) => {
-              // VALIDATION: Check if this is the problematic product
-              const isProblematicImage = p.imageUrl && p.imageUrl.includes("e9b5a3b5-7db9-4533-a84e-7aa727b163bf.png");
-              if (isProblematicImage) {
-                  id: p.id,
-                  name: p.name,
-                  imageUrl: p.imageUrl
-                });
-              }
-              
               return (
                 <Card key={p.id} className="overflow-hidden group hover:shadow-md transition-shadow">
                   <div className="relative aspect-video">
