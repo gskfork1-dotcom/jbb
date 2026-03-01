@@ -39,7 +39,7 @@ export default function CourierDashboard() {
         completed: 0 // In a real app we'd fetch historical completed count
       });
     } catch (err) {
-      console.error(err);
+      // Error handled silently
     } finally {
       setLoading(false);
     }

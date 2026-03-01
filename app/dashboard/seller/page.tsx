@@ -48,7 +48,7 @@ export default function SellerDashboard() {
         revenue: revenue
       });
     } catch (err) {
-      console.error(err);
+      // Error handled silently
     } finally {
       setLoading(false);
     }
