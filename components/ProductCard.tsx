@@ -6,7 +6,6 @@ import { useCartStore } from "@/lib/store";
 import { useSession } from "@/lib/auth-client";
 import { ShoppingCart, Store, Package } from "lucide-react";
 import Image from "next/image";
-import { SupabaseImageFixed as SupabaseImage } from "@/components/ui/supabase-image-fixed";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -73,7 +72,7 @@ export function ProductCard({ product }: ProductCardProps) {
       onClick={() => router.push(`/products/${product.id}`)}
     >
       <div className="relative aspect-square overflow-hidden">
-        <SupabaseImage
+        <Image
           src={product.imageUrl || "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80"}
           alt={product.name}
           fill

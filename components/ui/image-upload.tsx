@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { SupabaseImageFixed as SupabaseImage } from "@/components/ui/supabase-image-fixed";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Upload, X, Image as ImageIcon, Loader2 } from "lucide-react";
@@ -181,7 +181,7 @@ export function ImageUpload({
               key={`${url}-${index}`}
               className="group bg-muted relative aspect-square overflow-hidden rounded-lg border"
             >
-              <SupabaseImage
+              <Image
                 src={url}
                 alt={`Upload ${index + 1}`}
                 fill

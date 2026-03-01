@@ -1,7 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  port: 3000,
   serverExternalPackages: [
     "@libsql/isomorphic-ws",
   ],
