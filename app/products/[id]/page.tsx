@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { SupabaseImageFixed as SupabaseImage } from "@/components/ui/supabase-image-fixed";
 import { Store, Truck, Package } from "lucide-react";
 import { AddToCartButton } from "./AddToCartButton";
 import { CategoryBadge } from "@/components/ui/category-select";
@@ -27,7 +28,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-16">
           {/* Left: Image */}
           <div className="relative aspect-square overflow-hidden rounded-xl border">
-            <Image
+            <SupabaseImage
               src={product.imageUrl || "https://images.unsplash.com/photo-1542838132-92c53300491e"}
               alt={product.name}
               fill

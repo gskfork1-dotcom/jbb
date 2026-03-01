@@ -8,11 +8,6 @@ export const authClient = createAuthClient({
   plugins: [adminClient()],
 });
 
-// Log untuk debugging - hapus di production
-if (typeof window !== 'undefined') {
-  console.log('Better Auth Client baseURL:', process.env.NEXT_PUBLIC_APP_URL);
-}
-
 // Export commonly used auth methods
 export const {
   signIn,

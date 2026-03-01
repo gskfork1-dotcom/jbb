@@ -1,11 +1,11 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
-import { useUploadFiles } from "@better-upload/client";
+import { SupabaseImageFixed as SupabaseImage } from "@/components/ui/supabase-image-fixed";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Upload, X, Image as ImageIcon, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 interface ImageUploadProps {
   value?: string | string[];
@@ -20,7 +20,7 @@ interface ImageUploadProps {
 export function ImageUpload({
   value,
   onChange,
-  route = "images",
+  route = "/api/upload",
   multiple = false,
   maxFiles = 4,
   className,
@@ -36,63 +36,118 @@ export function ImageUpload({
     return [value];
   }, [value]);
 
-  const { upload, isPending, progresses } = useUploadFiles({
-    route,
-    onUploadComplete: (data) => {
-      // Extract URLs from the response
-      const urls: string[] = [];
-      if (data.files && Array.isArray(data.files)) {
-        for (const file of data.files) {
-          const key = file.objectInfo?.key;
-          if (key) {
-            const publicUrl = `${process.env.NEXT_PUBLIC_R2_PUBLIC_URL || ""}/${key}`;
-            urls.push(publicUrl);
-          }
-        }
-      }
+  const [isUploading, setIsUploading] = React.useState(false);
+  const [uploadProgress, setUploadProgress] = React.useState(0);
 
-      if (urls.length > 0) {
-        if (multiple) {
-          onChange([...images, ...urls]);
+  const uploadFile = async (file: File): Promise<string> => {
+    // Create FormData manually to ensure correct format
+    const formData = new FormData();
+    formData.append('files', file);
+    
+    try {
+      const response = await fetch(route, {
+        method: 'POST',
+        body: formData, // Let browser set Content-Type automatically
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Upload failed: ${response.status} ${errorText}`);
+      }
+      
+      const responseText = await response.text();
+      const data = JSON.parse(responseText);
+      
+      if (data.success && data.files && data.files.length > 0) {
+        const uploadedFile = data.files[0];
+        const publicUrl = uploadedFile.objectInfo?.publicUrl;
+        
+        if (publicUrl) {
+          return publicUrl;
         } else {
-          onChange(urls[0] as string);
+          throw new Error("No public URL in response");
         }
+      } else {
+        throw new Error("Invalid response format");
       }
-    },
-  });
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      const filesToUpload = multiple
-        ? Array.from(files).slice(0, maxFiles - images.length)
-        : [files[0]!];
-      upload(filesToUpload);
-    }
-    // Reset input
-    if (inputRef.current) {
-      inputRef.current.value = "";
+    } catch (error) {
+      console.error("Upload error:", error);
+      throw error;
     }
   };
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-
-    if (disabled || isPending) return;
-
-    const files = e.dataTransfer.files;
-    if (files && files.length > 0) {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    
+    setIsUploading(true);
+    setUploadProgress(0);
+    
+    try {
       const filesToUpload = multiple
         ? Array.from(files).slice(0, maxFiles - images.length)
         : [files[0]!];
-      upload(filesToUpload);
+      
+      const uploadedUrls: string[] = [];
+      
+      for (let i = 0; i < filesToUpload.length; i++) {
+        const file = filesToUpload[i];
+        setUploadProgress((i / filesToUpload.length) * 100);
+        
+        try {
+          const url = await uploadFile(file);
+          uploadedUrls.push(url);
+        } catch (error) {
+          console.error(`Failed to upload ${file.name}:`, error);
+          toast.error(`Gagal mengupload ${file.name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        }
+      }
+      
+      setUploadProgress(100);
+      
+      if (uploadedUrls.length > 0) {
+        if (multiple) {
+          onChange([...images, ...uploadedUrls]);
+          toast.success(`${uploadedUrls.length} gambar berhasil diupload`);
+        } else {
+          onChange(uploadedUrls[0]);
+          toast.success("Gambar berhasil diupload");
+        }
+      }
+    } catch (error) {
+      toast.error(`Upload gagal: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
+      
+      // Reset input
+      if (inputRef.current) {
+        inputRef.current.value = "";
+      }
     }
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+
+    if (disabled || isUploading) return;
+
+    const files = e.dataTransfer.files;
+    if (!files || files.length === 0) return;
+    
+    // Convert FileList to array and process
+    const fileArray = Array.from(files);
+    const inputEvent = {
+      target: { files: fileArray as FileList }
+    } as React.ChangeEvent<HTMLInputElement>;
+    
+    await handleFileChange(inputEvent);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
-    if (!disabled && !isPending) {
+    if (!disabled && !isUploading) {
       setIsDragging(true);
     }
   };
@@ -113,16 +168,11 @@ export function ImageUpload({
 
   const canAddMore = multiple ? images.length < maxFiles : images.length === 0;
 
-  // Calculate overall progress from file upload info objects
-  const progressValues = Object.values(progresses);
-  const overallProgress =
-    progressValues.length > 0
-      ? progressValues.reduce((acc, file) => acc + (file.progress || 0), 0) /
-        progressValues.length
-      : 0;
+  // Use uploadProgress state for overall progress
+  const overallProgress = uploadProgress;
 
   return (
-    <div className={cn("space-y-4", className)}>
+    <div className={cn("space-y-4", className)} data-testid="image-upload">
       {/* Image previews */}
       {images.length > 0 && (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
@@ -131,7 +181,7 @@ export function ImageUpload({
               key={`${url}-${index}`}
               className="group bg-muted relative aspect-square overflow-hidden rounded-lg border"
             >
-              <Image
+              <SupabaseImage
                 src={url}
                 alt={`Upload ${index + 1}`}
                 fill
@@ -143,7 +193,7 @@ export function ImageUpload({
                 size="icon"
                 className="absolute top-2 right-2 size-6 opacity-0 transition-opacity group-hover:opacity-100"
                 onClick={() => removeImage(index)}
-                disabled={disabled || isPending}
+                disabled={disabled || isUploading}
               >
                 <X className="size-3" />
               </Button>
@@ -169,7 +219,7 @@ export function ImageUpload({
           <label
             className={cn(
               "flex cursor-pointer flex-col items-center justify-center p-8",
-              (disabled || isPending) && "cursor-not-allowed"
+              (disabled || isUploading) && "cursor-not-allowed"
             )}
           >
             <input
@@ -178,11 +228,11 @@ export function ImageUpload({
               accept="image/*"
               multiple={multiple}
               onChange={handleFileChange}
-              disabled={disabled || isPending}
+              disabled={disabled || isUploading}
               className="sr-only"
             />
 
-            {isPending ? (
+            {isUploading ? (
               <>
                 <Loader2 className="text-muted-foreground mb-3 size-10 animate-spin" />
                 <p className="text-sm font-medium">Uploading...</p>
@@ -216,7 +266,7 @@ export function ImageUpload({
       )}
 
       {/* Progress bar */}
-      {isPending && overallProgress > 0 && (
+      {isUploading && overallProgress > 0 && (
         <div className="bg-muted h-1.5 w-full overflow-hidden rounded-full">
           <div
             className="bg-primary h-full transition-all duration-300"

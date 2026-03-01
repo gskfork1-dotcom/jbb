@@ -4,9 +4,6 @@ import { admin } from "better-auth/plugins";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 
-// Log untuk debugging - hapus di production
-console.log('Better Auth Server baseURL:', process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000");
-
 // Initialize Better Auth with the database connection and admin plugin
 export const auth = betterAuth({
   database: drizzleAdapter(db, {

@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Supabase Image</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .test-result {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+        }
+        img {
+            max-width: 300px;
+            height: auto;
+            border: 1px solid #ddd;
+            margin: 10px 0;
+        }
+        pre {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>Debug Supabase Image Fetch</h1>
+    
+    <div class="test-section">
+        <h2>Test 1: Direct Image Tag</h2>
+        <p>Testing direct image tag with Supabase URL:</p>
+        <img src="https://dzunuwrcimytbgvhqrot.supabase.co/storage/v1/object/public/jbb1/e9b5a3b5-7db9-4533-a84e-7aa727b163bf.png" 
+             alt="Test Image" 
+             onload="logSuccess('direct-img', 'Image loaded successfully')" 
+             onerror="logError('direct-img', 'Failed to load image')">
+        <div id="direct-img-result" class="test-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 2: Fetch with CORS</h2>
+        <p>Testing fetch with CORS mode:</p>
+        <button onclick="testFetchCors()">Test Fetch CORS</button>
+        <div id="fetch-cors-result" class="test-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 3: Fetch with No-CORS</h2>
+        <p>Testing fetch with no-cors mode:</p>
+        <button onclick="testFetchNoCors()">Test Fetch No-CORS</button>
+        <div id="fetch-no-cors-result" class="test-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 4: Proxy Route</h2>
+        <p>Testing proxy route (if running on localhost:3000):</p>
+        <img src="http://localhost:3000/api/images/proxy?path=https://dzunuwrcimytbgvhqrot.supabase.co/storage/v1/object/public/jbb1/e9b5a3b5-7db9-4533-a84e-7aa727b163bf.png" 
+             alt="Proxy Test Image" 
+             onload="logSuccess('proxy-img', 'Proxy image loaded successfully')" 
+             onerror="logError('proxy-img', 'Failed to load proxy image')">
+        <div id="proxy-img-result" class="test-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 5: CORS Preflight</h2>
+        <p>Testing CORS preflight request:</p>
+        <button onclick="testCorsPreflight()">Test CORS Preflight</button>
+        <div id="cors-preflight-result" class="test-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Console Logs</h2>
+        <p>Check browser console for detailed logs</p>
+        <button onclick="runAllTests()">Run All Tests</button>
+        <div id="console-output" class="test-result">
+            <pre id="console-log"></pre>
+        </div>
+    </div>
+
+    <script>
+        const imageUrl = "https://dzunuwrcimytbgvhqrot.supabase.co/storage/v1/object/public/jbb1/e9b5a3b5-7db9-4533-a84e-7aa727b163bf.png";
+        const proxyUrl = "http://localhost:3000/api/images/proxy?path=" + encodeURIComponent(imageUrl);
+        
+        // Override console.log to capture output
+        const originalLog = console.log;
+        const originalError = console.error;
+        const logOutput = [];
+        
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            logOutput.push(`LOG: ${args.join(' ')}`);
+            updateConsoleOutput();
+        };
+        
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            logOutput.push(`ERROR: ${args.join(' ')}`);
+            updateConsoleOutput();
+        };
+        
+        function updateConsoleOutput() {
+            document.getElementById('console-log').textContent = logOutput.join('\n');
+        }
+        
+        function logSuccess(testId, message) {
+            const element = document.getElementById(testId + '-result');
+            element.className = 'test-result success';
+            element.textContent = '✓ ' + message;
+            console.log(`SUCCESS [${testId}]: ${message}`);
+        }
+        
+        function logError(testId, message) {
+            const element = document.getElementById(testId + '-result');
+            element.className = 'test-result error';
+            element.textContent = '✗ ' + message;
+            console.error(`ERROR [${testId}]: ${message}`);
+        }
+        
+        function logInfo(testId, message) {
+            const element = document.getElementById(testId + '-result');
+            element.className = 'test-result info';
+            element.textContent = 'ℹ ' + message;
+            console.log(`INFO [${testId}]: ${message}`);
+        }
+        
+        async function testFetchCors() {
+            console.log('=== TEST: Fetch with CORS ===');
+            try {
+                const response = await fetch(imageUrl, {
+                    method: 'GET',
+                    mode: 'cors',
+                    credentials: 'omit',
+                    headers: {
+                        'accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+                        'accept-language': 'en-US,en;q=0.9,id;q=0.8'
+                    }
+                });
+                
+                console.log('Response status:', response.status);
+                console.log('Response headers:', Object.fromEntries(response.headers.entries()));
+                console.log('Response type:', response.type);
+                console.log('Response url:', response.url);
+                
+                if (response.ok) {
+                    const blob = await response.blob();
+                    logSuccess('fetch-cors', `Success! Blob size: ${blob.size}, type: ${blob.type}`);
+                } else {
+                    const text = await response.text();
+                    logError('fetch-cors', `Failed! Status: ${response.status}, Response: ${text}`);
+                }
+            } catch (error) {
+                logError('fetch-cors', `Error: ${error.message}`);
+                if (error.message.includes('CORS')) {
+                    logInfo('fetch-cors', 'This is a CORS issue!');
+                }
+            }
+        }
+        
+        async function testFetchNoCors() {
+            console.log('=== TEST: Fetch with No-CORS ===');
+            try {
+                const response = await fetch(imageUrl, {
+                    method: 'GET',
+                    mode: 'no-cors',
+                    credentials: 'omit',
+                    headers: {
+                        'accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
+                    }
+                });
+                
+                console.log('Response status:', response.status);
+                console.log('Response type:', response.type);
+                console.log('Response url:', response.url);
+                
+                // With no-cors, we can't access the response body or headers
+                logInfo('fetch-no-cors', 'Request sent (no-cors mode prevents access to response details)');
+            } catch (error) {
+                logError('fetch-no-cors', `Error: ${error.message}`);
+            }
+        }
+        
+        async function testCorsPreflight() {
+            console.log('=== TEST: CORS Preflight ===');
+            try {
+                const response = await fetch(imageUrl, {
+                    method: 'OPTIONS',
+                    mode: 'cors',
+                    credentials: 'omit',
+                    headers: {
+                        'Origin': window.location.origin,
+                        'Access-Control-Request-Method': 'GET',
+                        'Access-Control-Request-Headers': 'accept'
+                    }
+                });
+                
+                console.log('Response status:', response.status);
+                console.log('Response headers:', Object.fromEntries(response.headers.entries()));
+                
+                const corsHeaders = {
+                    'Access-Control-Allow-Origin': response.headers.get('Access-Control-Allow-Origin'),
+                    'Access-Control-Allow-Methods': response.headers.get('Access-Control-Allow-Methods'),
+                    'Access-Control-Allow-Headers': response.headers.get('Access-Control-Allow-Headers')
+                };
+                
+                console.log('CORS Headers:', corsHeaders);
+                
+                if (corsHeaders['Access-Control-Allow-Origin'] === '*' || corsHeaders['Access-Control-Allow-Origin'] === window.location.origin) {
+                    logSuccess('cors-preflight', 'CORS allows this origin');
+                } else {
+                    logError('cors-preflight', `CORS does not allow this origin. Allowed: ${corsHeaders['Access-Control-Allow-Origin']}`);
+                }
+            } catch (error) {
+                logError('cors-preflight', `Error: ${error.message}`);
+            }
+        }
+        
+        async function testProxyRoute() {
+            console.log('=== TEST: Proxy Route ===');
+            try {
+                const response = await fetch(proxyUrl);
+                
+                console.log('Response status:', response.status);
+                console.log('Response headers:', Object.fromEntries(response.headers.entries()));
+                console.log('Response type:', response.type);
+                console.log('Response url:', response.url);
+                
+                if (response.ok) {
+                    const blob = await response.blob();
+                    logSuccess('proxy-img', `Success! Blob size: ${blob.size}, type: ${blob.type}`);
+                    
+                    // Check if it's a fallback image
+                    if (response.headers.get('X-Image-Proxy-Status') === 'fallback') {
+                        logInfo('proxy-img', 'Fallback image was returned - original image not found');
+                    }
+                } else {
+                    const text = await response.text();
+                    logError('proxy-img', `Failed! Status: ${response.status}, Response: ${text}`);
+                }
+            } catch (error) {
+                logError('proxy-img', `Error: ${error.message}`);
+            }
+        }
+        
+        async function runAllTests() {
+            console.log('=== RUNNING ALL TESTS ===');
+            await testFetchCors();
+            await testFetchNoCors();
+            await testCorsPreflight();
+            await testProxyRoute();
+            console.log('=== ALL TESTS COMPLETED ===');
+        }
+        
+        // Auto-run tests when page loads
+        window.addEventListener('load', () => {
+            console.log('=== PAGE LOADED ===');
+            console.log('Current origin:', window.location.origin);
+            console.log('Image URL:', imageUrl);
+            console.log('Proxy URL:', proxyUrl);
+        });
+    </script>
+</body>
+</html>

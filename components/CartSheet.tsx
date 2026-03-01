@@ -18,6 +18,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { SupabaseImageFixed as SupabaseImage } from "@/components/ui/supabase-image-fixed";
 
 export function CartSheet() {
   const { items, setItems, isOpen, setIsOpen } = useCartStore();
@@ -148,7 +149,7 @@ export function CartSheet() {
                   return (
                     <div key={item.id} className="flex space-x-4">
                       <div className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-md border">
-                        <Image
+                        <SupabaseImage
                           src={item.product?.imageUrl || "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=200"}
                           alt={item.product?.name || "Produk"}
                           fill

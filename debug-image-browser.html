@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Gambar Supabase</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin-bottom: 30px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .test-image {
+            max-width: 200px;
+            height: 150px;
+            object-fit: cover;
+            border: 2px solid #ddd;
+            margin: 10px 0;
+        }
+        .error {
+            color: #d32f2f;
+            background-color: #ffebee;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .success {
+            color: #388e3c;
+            background-color: #e8f5e9;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .info {
+            color: #1976d2;
+            background-color: #e3f2fd;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        button {
+            background-color: #1976d2;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #1565c0;
+        }
+        pre {
+            background-color: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+        .log-container {
+            max-height: 200px;
+            overflow-y: auto;
+            background-color: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Debug Gambar Supabase</h1>
+    
+    <div class="container">
+        <h2>Informasi Gambar Bermasalah</h2>
+        <div class="info">
+            <strong>ID Gambar:</strong> e9b5a3b5-7db9-4533-a84e-7aa727b163bf.png<br>
+            <strong>Bucket:</strong> jbb1<br>
+            <strong>Supabase URL:</strong> https://dzunuwrcimytbgvhqrot.supabase.co
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>Test 1: Akses Langsung ke Supabase</h2>
+        <div class="test-section">
+            <p>Menguji akses langsung ke gambar di Supabase Storage:</p>
+            <img id="directImage" class="test-image" 
+                 src="https://dzunuwrcimytbgvhqrot.supabase.co/storage/v1/object/public/jbb1/e9b5a3b5-7db9-4533-a84e-7aa727b163bf.png"
+                 onload="logSuccess('directImage', 'Gambar berhasil dimuat langsung dari Supabase')"
+                 onerror="logError('directImage', 'Gagal memuat gambar langsung dari Supabase')">
+            <div id="directResult"></div>
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>Test 2: Akses melalui Proxy Route</h2>
+        <div class="test-section">
+            <p>Menguji akses gambar melalui proxy route:</p>
+            <img id="proxyImage" class="test-image" 
+                 src="/api/images/proxy?path=https%3A%2F%2Fdzunuwrcimytbgvhqrot.supabase.co%2Fstorage%2Fv1%2Fobject%2Fpublic%2Fjbb1%2Fe9b5a3b5-7db9-4533-a84e-7aa727b163bf.png"
+                 onload="logSuccess('proxyImage', 'Gambar berhasil dimuat melalui proxy')"
+                 onerror="logError('proxyImage', 'Gagal memuat gambar melalui proxy')">
+            <div id="proxyResult"></div>
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>Test 3: Akses melalui Fallback</h2>
+        <div class="test-section">
+            <p>Menguji fallback dengan gambar yang tidak ada:</p>
+            <img id="fallbackImage" class="test-image" 
+                 src="/api/images/proxy?path=https%3A%2F%2Fdzunuwrcimytbgvhqrot.supabase.co%2Fstorage%2Fv1%2Fobject%2Fpublic%2Fjbb1%2Fnonexistent-file.jpg"
+                 onload="logSuccess('fallbackImage', 'Fallback berhasil dimuat')"
+                 onerror="logError('fallbackImage', 'Fallback gagal dimuat')">
+            <div id="fallbackResult"></div>
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>Test 4: Fetch API Test</h2>
+        <div class="test-section">
+            <button onclick="testDirectFetch()">Test Direct Fetch</button>
+            <button onclick="testProxyFetch()">Test Proxy Fetch</button>
+            <button onclick="testProxyFetchWithNonExistent()">Test Proxy Fallback</button>
+            <div id="fetchResult"></div>
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>Log Output</h2>
+        <div class="log-container" id="logOutput"></div>
+        <button onclick="clearLog()">Clear Log</button>
+    </div>
+
+    <script>
+        function log(message) {
+            const logOutput = document.getElementById('logOutput');
+            const timestamp = new Date().toLocaleTimeString();
+            logOutput.innerHTML += `[${timestamp}] ${message}\n`;
+            logOutput.scrollTop = logOutput.scrollHeight;
+        }
+
+        function logSuccess(elementId, message) {
+            const resultDiv = document.getElementById(elementId.replace('Image', 'Result'));
+            resultDiv.innerHTML = `<div class="success">✅ ${message}</div>`;
+            log(`SUCCESS: ${message}`);
+        }
+
+        function logError(elementId, message) {
+            const resultDiv = document.getElementById(elementId.replace('Image', 'Result'));
+            resultDiv.innerHTML = `<div class="error">❌ ${message}</div>`;
+            log(`ERROR: ${message}`);
+        }
+
+        function clearLog() {
+            document.getElementById('logOutput').innerHTML = '';
+        }
+
+        async function testDirectFetch() {
+            log('Testing direct fetch to Supabase...');
+            const url = 'https://dzunuwrcimytbgvhqrot.supabase.co/storage/v1/object/public/jbb1/e9b5a3b5-7db9-4533-a84e-7aa727b163bf.png';
+            
+            try {
+                const response = await fetch(url);
+                log(`Direct fetch status: ${response.status}`);
+                log(`Direct fetch content-type: ${response.headers.get('content-type')}`);
+                log(`Direct fetch content-length: ${response.headers.get('content-length')}`);
+                
+                if (response.ok) {
+                    log('✅ Direct fetch successful');
+                } else {
+                    log('❌ Direct fetch failed');
+                    const text = await response.text();
+                    log(`Response: ${text.substring(0, 200)}`);
+                }
+            } catch (error) {
+                log(`❌ Direct fetch error: ${error.message}`);
+            }
+        }
+
+        async function testProxyFetch() {
+            log('Testing proxy fetch...');
+            const url = '/api/images/proxy?path=https%3A%2F%2Fdzunuwrcimytbgvhqrot.supabase.co%2Fstorage%2Fv1%2Fobject%2Fpublic%2Fjbb1%2Fe9b5a3b5-7db9-4533-a84e-7aa727b163bf.png';
+            
+            try {
+                const response = await fetch(url);
+                log(`Proxy fetch status: ${response.status}`);
+                log(`Proxy fetch content-type: ${response.headers.get('content-type')}`);
+                log(`Proxy fetch content-length: ${response.headers.get('content-length')}`);
+                log(`Proxy fetch x-image-proxy-status: ${response.headers.get('x-image-proxy-status')}`);
+                log(`Proxy fetch x-image-proxy-error: ${response.headers.get('x-image-proxy-error')}`);
+                
+                if (response.ok) {
+                    log('✅ Proxy fetch successful');
+                } else {
+                    log('❌ Proxy fetch failed');
+                    const text = await response.text();
+                    log(`Response: ${text.substring(0, 200)}`);
+                }
+            } catch (error) {
+                log(`❌ Proxy fetch error: ${error.message}`);
+            }
+        }
+
+        async function testProxyFetchWithNonExistent() {
+            log('Testing proxy fetch with non-existent file...');
+            const url = '/api/images/proxy?path=https%3A%2F%2Fdzunuwrcimytbgvhqrot.supabase.co%2Fstorage%2Fv1%2Fobject%2Fpublic%2Fjbb1%2Fnonexistent-file.jpg';
+            
+            try {
+                const response = await fetch(url);
+                log(`Proxy fallback status: ${response.status}`);
+                log(`Proxy fallback content-type: ${response.headers.get('content-type')}`);
+                log(`Proxy fallback content-length: ${response.headers.get('content-length')}`);
+                log(`Proxy fallback x-image-proxy-status: ${response.headers.get('x-image-proxy-status')}`);
+                log(`Proxy fallback x-image-proxy-error: ${response.headers.get('x-image-proxy-error')}`);
+                
+                if (response.ok) {
+                    log('✅ Proxy fallback successful');
+                } else {
+                    log('❌ Proxy fallback failed');
+                    const text = await response.text();
+                    log(`Response: ${text.substring(0, 200)}`);
+                }
+            } catch (error) {
+                log(`❌ Proxy fallback error: ${error.message}`);
+            }
+        }
+
+        // Auto-run tests when page loads
+        window.onload = function() {
+            log('Page loaded. Ready to test image loading.');
+            log('Note: Some tests may fail if the server is not running on localhost:3000');
+        };
+    </script>
+</body>
+</html>

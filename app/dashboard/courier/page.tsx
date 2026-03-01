@@ -5,7 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Truck, Package, CheckCircle, Clock, MapPin, Search, ChevronRight } from "lucide-react";
+import { Truck, Package, CheckCircle, Clock, MapPin, Search, ChevronRight, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -99,11 +99,24 @@ export default function CourierDashboard() {
               <p className="text-xs text-muted-foreground">Berhasil diantar</p>
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+              <CardTitle className="text-sm font-medium">Dompet & Penarikan</CardTitle>
+              <Wallet className="h-4 w-4 text-purple-600" />
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs text-muted-foreground">Kelola pendapatan dari pengiriman</p>
+              <Button variant="link" className="px-0 h-auto text-purple-600 mt-2" asChild>
+                <Link href="/dashboard/courier/payouts">Kelola Dompet <ChevronRight className="ml-1 h-3 w-3" /></Link>
+              </Button>
+            </CardContent>
+          </Card>
         </div>
 
         <div className="space-y-4">
            <h2 className="text-xl font-bold">Aksi Cepat</h2>
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Button size="lg" className="h-24 text-lg bg-orange-600 hover:bg-orange-700" asChild>
                 <Link href="/dashboard/courier/available">
                   <Search className="mr-3 h-6 w-6" /> Cari Pesanan Baru
@@ -112,6 +125,11 @@ export default function CourierDashboard() {
               <Button size="lg" variant="outline" className="h-24 text-lg border-2" asChild>
                 <Link href="/dashboard/courier/deliveries">
                   <MapPin className="mr-3 h-6 w-6" /> Lihat Rute Pengiriman
+                </Link>
+              </Button>
+              <Button size="lg" variant="outline" className="h-24 text-lg border-2 border-purple-200 text-purple-600 hover:bg-purple-50" asChild>
+                <Link href="/dashboard/courier/payouts">
+                  <Wallet className="mr-3 h-6 w-6" /> Kelola Dompet
                 </Link>
               </Button>
            </div>

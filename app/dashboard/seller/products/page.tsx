@@ -8,9 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { ImageUpload } from "@/components/ui/image-upload";
+import { ImageUploadFixed as ImageUpload } from "@/components/ui/image-upload-fixed";
 import { CategorySelect, CategoryBadge } from "@/components/ui/category-select";
 import { PRODUCT_CATEGORIES } from "@/lib/constants";
+import { Product } from "@/lib/types";
 import { 
   AlertDialog,
   AlertDialogAction,
@@ -27,10 +28,11 @@ import { toast } from "sonner";
 import { useSession } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { SupabaseImageFixed as SupabaseImage } from "@/components/ui/supabase-image-fixed";
 
 export default function SellerProductsPage() {
   const { data: session } = useSession();
-  const [products, setProducts] = useState([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -51,9 +53,28 @@ export default function SellerProductsPage() {
   const fetchProducts = async () => {
     if (!session) return;
     try {
+      console.log("VALIDATION: Fetching products for seller:", session.user.id);
       const res = await fetch(`/api/products?sellerId=${session.user.id}`);
-      const data = await res.json();
-      setProducts(data);
+      const data: Product[] = await res.json();
+      console.log("VALIDATION: Fetched products count:", data.length);
+      console.log("VALIDATION: Fetched products:", data.map((p: Product) => ({ id: p.id, name: p.name, imageUrl: p.imageUrl })));
+      
+      // Filter out soft deleted products (products with [DELETED] prefix)
+      const activeProducts = data.filter((p: Product) => !p.name.startsWith('[DELETED]'));
+      console.log("VALIDATION: Active products after filtering soft deleted:", activeProducts.length);
+      
+      // DEBUG: Check if problematic image is in the fetched products
+      const problematicProduct = activeProducts.find((p: Product) => p.imageUrl && p.imageUrl.includes("e9b5a3b5-7db9-4533-a84e-7aa727b163bf.png"));
+      if (problematicProduct) {
+        console.log("DEBUG: Found problematic product in fetched data:", {
+          id: problematicProduct.id,
+          name: problematicProduct.name,
+          imageUrl: problematicProduct.imageUrl
+        });
+        console.log("DEBUG: This product will trigger the image loading error");
+      }
+      
+      setProducts(activeProducts);
     } catch (err) {
       toast.error("Gagal memuat produk");
     } finally {
@@ -68,7 +89,7 @@ export default function SellerProductsPage() {
     fetchProducts();
   }, [session]);
 
-  const handleEdit = (p: any) => {
+  const handleEdit = (p: Product) => {
     setFormData({
       name: p.name,
       description: p.description || "",
@@ -83,17 +104,149 @@ export default function SellerProductsPage() {
   };
 
   const handleDelete = async (id: string) => {
+    console.log("=== DELETE PRODUCT DEBUG START ===");
+    console.log("DEBUG: Attempting to delete product with ID:", id);
+    console.log("DEBUG: Current session:", session);
+    
+    // VALIDATION: Check current state before delete
+    console.log("VALIDATION: Products count before delete:", products.length);
+    console.log("VALIDATION: Product being deleted exists in state:", products.some((p: Product) => p.id === id));
+    
+    // VALIDATION: Check if product exists and get its details
+    const productToDelete = products.find((p: Product) => p.id === id);
+    if (productToDelete) {
+      console.log("VALIDATION: Product details:", {
+        id: productToDelete.id,
+        name: productToDelete.name,
+        sellerId: productToDelete.sellerId,
+        currentUserId: session?.user?.id,
+        isOwner: productToDelete.sellerId === session?.user?.id
+      });
+    }
+    
     try {
-      const res = await fetch(`/api/products/${id}`, { method: "DELETE" });
+      console.log("DEBUG: Sending DELETE request to:", `/api/products/${id}`);
+      
+      // Get the session token from localStorage if available
+      const sessionData = localStorage.getItem('better-auth.session');
+      console.log("DEBUG: Session data from localStorage:", sessionData);
+      
+      // Check all available cookies
+      console.log("DEBUG: Document cookies:", document.cookie);
+      
+      // Check for better-auth specific cookies
+      const sessionToken = document.cookie.split(';').find(cookie => cookie.trim().startsWith('better-auth.session_token='));
+      console.log("DEBUG: Better-auth session token:", sessionToken ? sessionToken.substring(0, 50) + '...' : 'Not found');
+      
+      // Prepare headers
+      const headers: HeadersInit = {
+        "Content-Type": "application/json",
+      };
+      
+      // Add session token to headers if available
+      if (sessionData) {
+        try {
+          const parsedSession = JSON.parse(sessionData);
+          console.log("DEBUG: Parsed session data:", parsedSession);
+          if (parsedSession.sessionToken) {
+            headers["Authorization"] = `Bearer ${parsedSession.sessionToken}`;
+            console.log("DEBUG: Added Authorization header with session token");
+          }
+        } catch (e) {
+          console.log("DEBUG: Failed to parse session data:", e);
+        }
+      }
+      
+      console.log("DEBUG: Final request headers:", headers);
+      
+      // Add delete options to body - auto soft delete if there are dependencies
+      const deleteOptions = {
+        forceDelete: false,
+        softDelete: true, // Always use soft delete to handle dependencies gracefully
+        deleteImage: false, // Don't delete image for soft deleted products
+      };
+      
+      console.log("DEBUG: Delete options:", deleteOptions);
+      console.log("DEBUG: Using soft delete to handle dependencies gracefully");
+      
+      const res = await fetch(`/api/products/${id}`, {
+        method: "DELETE",
+        credentials: "include", // Pastikan cookies dikirim
+        headers,
+        body: JSON.stringify(deleteOptions),
+      });
+      
+      console.log("DEBUG: Response status:", res.status);
+      console.log("DEBUG: Response ok:", res.ok);
+      console.log("DEBUG: Response headers:", Object.fromEntries(res.headers.entries()));
+      
+      const responseText = await res.text();
+      console.log("DEBUG: Response body:", responseText);
+      
       if (res.ok) {
-        toast.success("Produk berhasil dihapus");
+        console.log("✅ VALIDATION: Delete successful - about to call fetchProducts()");
+        console.log("VALIDATION: This will cause a brief period where deleted product might still be visible");
+        // Check if it was soft deleted or hard deleted
+        try {
+          const responseData = JSON.parse(responseText);
+          if (responseData.softDelete) {
+            toast.success("Produk berhasil diarsipkan");
+          } else {
+            toast.success("Produk berhasil dihapus permanen");
+          }
+        } catch {
+          toast.success("Produk berhasil dihapus");
+        }
+        
+        // OPTIMISTIC UPDATE: Remove from state immediately
+        console.log("VALIDATION: Current products before optimistic update:", products.map((p: Product) => ({ id: p.id, name: p.name })));
+        const updatedProducts = products.filter((p: Product) => p.id !== id);
+        console.log("VALIDATION: Products after optimistic update:", updatedProducts.map((p: Product) => ({ id: p.id, name: p.name })));
+        setProducts(updatedProducts);
+        
+        // Then fetch fresh data
         fetchProducts();
       } else {
-        toast.error("Gagal menghapus produk");
+        console.log("❌ DEBUG: Delete failed with status:", res.status);
+        
+        // Try to parse error response
+        let errorMessage = "Gagal menghapus produk";
+        try {
+          const errorData = JSON.parse(responseText);
+          errorMessage = errorData.error || errorMessage;
+          if (errorData.debug) {
+            console.log("DEBUG: Error debug info:", errorData.debug);
+          }
+          if (errorData.details) {
+            console.log("DEBUG: Error details:", errorData.details);
+          }
+          if (errorData.recommendations) {
+            console.log("DEBUG: Error recommendations:", errorData.recommendations);
+          }
+        } catch (e) {
+          console.log("DEBUG: Failed to parse error response:", e);
+        }
+        
+        // Enhanced error handling based on status code
+        if (res.status === 401) {
+          errorMessage = "Anda tidak memiliki otorisasi. Silakan login kembali.";
+          console.log("DEBUG: Authentication error - user needs to re-login");
+        } else if (res.status === 403) {
+          errorMessage = "Anda tidak bisa menghapus produk ini.";
+          console.log("DEBUG: Authorization error - product ownership issue");
+        } else if (res.status === 409) {
+          errorMessage = "Produk tidak dapat dihapus karena memiliki riwayat pesanan. Produk akan diarsipkan.";
+          console.log("DEBUG: Conflict error - product has dependencies, but soft delete should handle this");
+        }
+        
+        toast.error(errorMessage);
       }
     } catch (err) {
-      toast.error("Terjadi kesalahan");
+      console.log("❌ DEBUG: Exception during delete:", err);
+      toast.error("Terjadi kesalahan jaringan. Silakan coba lagi.");
     }
+    
+    console.log("=== DELETE PRODUCT DEBUG END ===");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -190,10 +343,10 @@ export default function SellerProductsPage() {
                 
                 <div className="space-y-4">
                    <Label>Foto Produk</Label>
-                   <ImageUpload 
-                     route="images" 
-                     value={formData.imageUrl} 
-                     onChange={(url) => setFormData({...formData, imageUrl: url})} 
+                   <ImageUpload
+                     route="/api/upload"
+                     value={formData.imageUrl}
+                     onChange={(url) => setFormData({...formData, imageUrl: Array.isArray(url) ? url[0] : url})}
                    />
                    <div className="flex gap-4 pt-4">
                      <Button type="button" variant="outline" onClick={cancelForm} className="flex-1 h-12">
@@ -222,22 +375,40 @@ export default function SellerProductsPage() {
               </Card>
             ))
           ) : products.length > 0 ? (
-            products.map((p: any) => (
-              <Card key={p.id} className="overflow-hidden group hover:shadow-md transition-shadow">
-                <div className="relative aspect-video">
-                  <Image src={p.imageUrl || "https://images.unsplash.com/photo-1542838132-92c53300491e"} alt={p.name} fill className="object-cover" />
-                  <div className="absolute top-2 right-2">
-                    <CategoryBadge categoryId={p.category} className="bg-white/90 hover:bg-white" />
+            products.map((p: Product) => {
+              // VALIDATION: Check if this is the problematic product
+              const isProblematicImage = p.imageUrl && p.imageUrl.includes("e9b5a3b5-7db9-4533-a84e-7aa727b163bf.png");
+              if (isProblematicImage) {
+                console.log("VALIDATION: About to render problematic product:", {
+                  id: p.id,
+                  name: p.name,
+                  imageUrl: p.imageUrl
+                });
+                console.log("VALIDATION: This will trigger SupabaseImageFixed component");
+              }
+              
+              return (
+                <Card key={p.id} className="overflow-hidden group hover:shadow-md transition-shadow">
+                  <div className="relative aspect-video">
+                    <SupabaseImage
+                      src={p.imageUrl || "https://images.unsplash.com/photo-1542838132-92c53300491e"}
+                      alt={p.name}
+                      fill
+                      className="object-cover"
+                      fallbackSrc="https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80"
+                    />
+                    <div className="absolute top-2 right-2">
+                      <CategoryBadge categoryId={p.category} className="bg-white/90 hover:bg-white" />
+                    </div>
                   </div>
-                </div>
-                <CardContent className="p-4">
-                   <h3 className="font-bold text-lg truncate mb-1">{p.name}</h3>
-                   <div className="flex items-center justify-between">
-                     <p className="text-orange-600 font-bold">Rp {p.price.toLocaleString()}</p>
-                     <p className="text-sm text-muted-foreground">Stok: {p.stock}</p>
-                   </div>
-                </CardContent>
-                <div className="flex border-t divide-x">
+                  <CardContent className="p-4">
+                     <h3 className="font-bold text-lg truncate mb-1">{p.name}</h3>
+                     <div className="flex items-center justify-between">
+                       <p className="text-orange-600 font-bold">Rp {p.price.toLocaleString()}</p>
+                       <p className="text-sm text-muted-foreground">Stok: {p.stock}</p>
+                     </div>
+                  </CardContent>
+                  <div className="flex border-t divide-x">
                   <Button 
                     variant="ghost" 
                     onClick={() => handleEdit(p)}
@@ -248,8 +419,8 @@ export default function SellerProductsPage() {
                   
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button 
-                        variant="ghost" 
+                      <Button
+                        variant="ghost"
                         className="flex-1 rounded-none h-12 hover:bg-red-50 hover:text-red-600 transition-colors"
                       >
                         <Trash2 className="mr-2 h-4 w-4" /> Hapus
@@ -259,20 +430,26 @@ export default function SellerProductsPage() {
                       <AlertDialogHeader>
                         <AlertDialogTitle>Hapus Produk?</AlertDialogTitle>
                         <AlertDialogDescription>
-                          Apakah Anda yakin ingin menghapus <strong>{p.name}</strong>? Tindakan ini tidak dapat dibatalkan.
+                          Apakah Anda yakin ingin menghapus <strong>{p.name}</strong>?
+                          <br /><br />
+                          <strong>Perhatian:</strong> Jika produk memiliki riwayat pesanan, produk akan diarsipkan (soft delete) dan tidak akan ditampilkan di toko.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel>Batal</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => handleDelete(p.id)} className="bg-red-600 hover:bg-red-700">
+                        <AlertDialogAction
+                          onClick={() => handleDelete(p.id)}
+                          className="bg-red-600 hover:bg-red-700"
+                        >
                           Hapus
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
-                </div>
-              </Card>
-            ))
+                  </div>
+                </Card>
+              );
+            })
           ) : (
             <div className="col-span-full py-20 text-center bg-white rounded-xl border border-dashed">
                <Package className="mx-auto h-12 w-12 text-gray-300 mb-4" />

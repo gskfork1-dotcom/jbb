@@ -39,53 +39,41 @@ export default function HomePage({
   const [allProducts, setAllProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const category = resolvedSearchParams?.category;
-  
+
   useEffect(() => {
     const resolveParams = async () => {
       try {
-        console.log("DEBUG: Resolving searchParams...");
-        console.log("DEBUG: searchParams type:", typeof searchParams);
-        console.log("DEBUG: searchParams value:", searchParams);
         const params = await searchParams;
-        console.log("DEBUG: Resolved searchParams:", params);
         setResolvedSearchParams(params);
       } catch (error) {
-        console.error("DEBUG: Error resolving searchParams:", error);
         setResolvedSearchParams({});
       }
     };
     resolveParams();
   }, [searchParams]);
 
-  console.log("DEBUG: Starting products query with category:", category);
-  
   useEffect(() => {
-    console.log("DEBUG: fetchProducts useEffect triggered, category:", category);
     const fetchProducts = async () => {
-      console.log("DEBUG: Starting fetchProducts with category:", category);
       setLoading(true);
       try {
-        // Handle category filtering - support both ID and name
         let categoryFilter = category;
         if (category && !getCategoryById(category)) {
-          // Jika category adalah nama lama, coba cari berdasarkan nama
           const foundCategory = PRODUCT_CATEGORIES.find(cat =>
             cat.name === category || cat.displayName === category
           );
           categoryFilter = foundCategory?.id || category;
         }
 
-        const response = await fetch(`/api/products${categoryFilter ? `?category=${categoryFilter}` : ''}`);
+        const apiUrl = `/api/products${categoryFilter ? `?category=${categoryFilter}` : ''}`;
+        const response = await fetch(apiUrl);
+
         if (response.ok) {
           const data = await response.json();
           setAllProducts(data);
-          console.log("DEBUG: Products query successful, found:", data.length, "products");
         } else {
-          console.error("DEBUG: Failed to fetch products");
           setAllProducts([]);
         }
       } catch (error) {
-        console.error("DEBUG: Error in products query:", error);
         setAllProducts([]);
       } finally {
         setLoading(false);
@@ -95,15 +83,12 @@ export default function HomePage({
     fetchProducts();
   }, [category, resolvedSearchParams]);
 
-  // Gunakan kategori dari constants
   const categories = PRODUCT_CATEGORIES;
 
-  // Handler untuk tombol dengan pengecekan login
   const handleExploreMarket = () => {
     if (!session) {
       router.push("/auth");
     } else {
-      // Menampilkan SEMUA produk - tetap di halaman utama tanpa filter
       router.push("/");
     }
   };
@@ -112,7 +97,6 @@ export default function HomePage({
     if (!session) {
       router.push("/auth");
     } else {
-      // Menampilkan produk dengan kategori sayur_mayur
       router.push("/?category=sayur_mayur");
     }
   };
@@ -128,7 +112,7 @@ export default function HomePage({
   return (
     <div className="min-h-screen bg-[#F8F9FA]">
       <Navbar />
-      
+
       {/* Search Header for Mobile */}
       <div className="bg-green-700 p-4 md:hidden">
          <div className="relative">
@@ -153,24 +137,17 @@ export default function HomePage({
                   Pasar digital gotong royong warga Desa Buntu. Jual beli hasil kebun, ternak, dapur, dan kerajinan tangan dengan suasana kekeluargaan.
                 </p>
                 <div className="flex flex-col sm:flex-row justify-center lg:justify-start gap-4 pt-4">
-                  <Button 
-                    size="lg" 
-                    className="bg-white text-green-700 hover:bg-green-50 px-8 py-6 text-lg font-bold shadow-xl"
-                    onClick={handleExploreMarket}
-                  >
-                    Jelajahi Pasar
-                  </Button>
-                  <Button 
-                    size="lg" 
-                    variant="outline" 
+                  <Button
+                    size="lg"
+                    variant="outline"
                     className="border-white text-white hover:bg-white/10 px-8 py-6 text-lg font-bold"
                     onClick={handleExploreHarvest}
                   >
                     Jelajahi Hasil Bumi
                   </Button>
-                  <Button 
-                    size="lg" 
-                    variant="outline" 
+                  <Button
+                    size="lg"
+                    variant="outline"
                     className="border-white text-white hover:bg-white/10 px-8 py-6 text-lg font-bold"
                     onClick={handleSellHarvest}
                   >
@@ -180,10 +157,10 @@ export default function HomePage({
               </div>
               <div className="hidden lg:block flex-1">
                 <div className="relative h-[400px] w-full">
-                  <Image 
-                    src="https://images.unsplash.com/photo-1605000797499-95a51c5269ae?auto=format&fit=crop&w=800&q=80" 
-                    alt="Hasil Bumi Desa" 
-                    fill 
+                  <Image
+                    src="https://images.unsplash.com/photo-1605000797499-95a51c5269ae?auto=format&fit=crop&w=800&q=80"
+                    alt="Hasil Bumi Desa"
+                    fill
                     className="rounded-2xl object-cover shadow-2xl ring-8 ring-white/10"
                   />
                   <div className="absolute -bottom-6 -left-6 rounded-2xl bg-white p-6 shadow-xl">
@@ -201,7 +178,7 @@ export default function HomePage({
               </div>
             </div>
           </div>
-          
+
           {/* Decorative elements */}
           <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/4 h-[500px] w-[500px] rounded-full bg-green-600/30 blur-3xl" />
           <div className="absolute bottom-0 left-0 translate-y-1/2 -translate-x-1/4 h-[500px] w-[500px] rounded-full bg-green-800/30 blur-3xl" />
@@ -227,7 +204,7 @@ export default function HomePage({
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-16 space-y-16">
-        
+
         {/* Featured Section */}
         <section id="products">
           <div className="mb-8 flex items-end justify-between">
@@ -247,12 +224,14 @@ export default function HomePage({
               </Button>
             )}
             {!category && (
-              <Button 
-                variant="ghost" 
+              <Button
+                variant="ghost"
                 className="text-green-700 hover:text-green-800 font-bold group"
-                onClick={handleExploreMarket}
+                asChild
               >
-                Lihat Semua <ChevronRight className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                <Link href="/products" className="flex items-center">
+                  Lihat Semua <ChevronRight className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </Link>
               </Button>
             )}
           </div>
@@ -281,17 +260,17 @@ export default function HomePage({
         {!category && (
           <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="relative h-[240px] rounded-3xl overflow-hidden group">
-              <Image 
-                src="https://images.unsplash.com/photo-1625246333195-78b9b3f5b3b5?auto=format&fit=crop&w=800&q=80" 
-                alt="Hasil Kebun Desa" 
-                fill 
+              <Image
+                src="https://images.unsplash.com/photo-1625246333195-78b9b3f5b3b5?auto=format&fit=crop&w=800&q=80"
+                alt="Hasil Kebun Desa"
+                fill
                 className="object-cover transition-transform duration-500 group-hover:scale-110"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-transparent p-8 flex flex-col justify-center">
                 <Badge className="w-fit mb-3 bg-white text-black font-bold">Hasil Kebun</Badge>
                 <h3 className="text-3xl font-bold text-white mb-2">Segar dari Kebun<br/>Warga Buntu</h3>
-                <Button 
-                  size="sm" 
+                <Button
+                  size="sm"
                   className="w-fit bg-white text-black hover:bg-gray-100 font-bold"
                   onClick={handleExploreHarvest}
                 >
@@ -300,10 +279,10 @@ export default function HomePage({
               </div>
             </div>
             <div className="relative h-[240px] rounded-3xl overflow-hidden group">
-              <Image 
-                src="https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=800&q=80" 
-                alt="Masakan Desa" 
-                fill 
+              <Image
+                src="https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=800&q=80"
+                alt="Masakan Desa"
+                fill
                 className="object-cover transition-transform duration-500 group-hover:scale-110"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-transparent p-8 flex flex-col justify-center">

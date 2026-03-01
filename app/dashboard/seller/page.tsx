@@ -58,7 +58,8 @@ export default function SellerDashboard() {
     if (session) fetchStats();
   }, [session]);
 
-  const handleUpdateImage = async (url: string) => {
+  const handleUpdateImage = async (value: string | string[]) => {
+    const url = Array.isArray(value) ? value[0] : value;
     setShopImage(url);
     try {
       const res = await fetch("/api/profile", {
@@ -188,7 +189,7 @@ export default function SellerDashboard() {
                   <ImageUpload 
                     value={shopImage} 
                     onChange={handleUpdateImage}
-                    route="avatar"
+                    route="/api/upload"
                   />
                   <p className="text-xs text-muted-foreground">
                     Gunakan logo atau foto UMKM terbaik Anda. Ukuran ideal 1:1.
